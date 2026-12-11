@@ -37,7 +37,7 @@
 			width: min(100%, 680px);
 			min-height: 100svh;
 			margin: 0 auto;
-			padding: 28px 20px 32px;
+			padding: max(28px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
 		}
 
 		.brand {
@@ -630,7 +630,7 @@
 		}
 
 		@media (min-width: 600px) {
-			main { padding: 38px 30px 48px; }
+			main { padding: max(38px, env(safe-area-inset-top)) max(30px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom)) max(30px, env(safe-area-inset-left)); }
 			form { padding: 30px; }
 			.plan { padding: 30px; }
 			.full-plan-preview { padding: 28px; }
