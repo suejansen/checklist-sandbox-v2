@@ -77,6 +77,47 @@
 		}
 	};
 
+	// Text size preference: stored separately, NOT cleared by Erase All Data
+	const TEXT_SIZE_KEY = 'nest-go-text-size';
+	const TEXT_SIZE_OPTIONS = {
+		'standard': 1.0,
+		'large': 1.25,
+		'extra-large': 1.5,
+		'maximum': 2.0
+	};
+
+	const getTextSize = () => {
+		try {
+			const stored = localStorage.getItem(TEXT_SIZE_KEY);
+			return stored && TEXT_SIZE_OPTIONS[stored] ? stored : 'standard';
+		} catch (error) {
+			return 'standard';
+		}
+	};
+
+	const getTextSizeMultiplier = (sizeKey = null) => {
+		const key = sizeKey || getTextSize();
+		return TEXT_SIZE_OPTIONS[key] || 1.0;
+	};
+
+	const setTextSize = (sizeKey) => {
+		if (!TEXT_SIZE_OPTIONS[sizeKey]) return false;
+		localStorage.setItem(TEXT_SIZE_KEY, sizeKey);
+		applyTextSize(sizeKey);
+		return true;
+	};
+
+	const applyTextSize = (sizeKey = null) => {
+		const key = sizeKey || getTextSize();
+		const multiplier = getTextSizeMultiplier(key);
+		const baseSize = 16; // pixels
+		document.documentElement.style.fontSize = (baseSize * multiplier) + 'px';
+		document.documentElement.setAttribute('data-text-size', key);
+	};
+
+	// Apply saved text size on page load
+	applyTextSize();
+
 	const styles = `
 		.ng-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 		.ng-topbar .home-link { margin: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--panel); }
@@ -280,6 +321,10 @@
 		eraseAllPlanData,
 		confirmDialog,
 		notify,
-		initPlanShell
+		initPlanShell,
+		getTextSize,
+		setTextSize,
+		getTextSizeMultiplier,
+		TEXT_SIZE_OPTIONS
 	};
 })();

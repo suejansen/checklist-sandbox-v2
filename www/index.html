@@ -252,6 +252,53 @@
 		.settings-row-arrow { color: var(--accent-dark); }
 		.settings-list .settings-danger { margin-top: 12px; }
 
+		.text-size-section {
+			margin: 0 0 20px;
+			padding: 0;
+		}
+
+		.text-size-label {
+			display: block;
+			margin: 0 0 11px;
+			color: var(--ink);
+			font-size: 0.95rem;
+			font-weight: 600;
+		}
+
+		.text-size-buttons {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 9px;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+
+		.text-size-button {
+			min-height: 48px;
+			padding: 10px 12px;
+			border: 2px solid var(--line);
+			border-radius: 11px;
+			color: var(--ink);
+			background: rgba(255, 253, 249, 0.9);
+			cursor: pointer;
+			font: inherit;
+			font-size: 0.9rem;
+			font-weight: 600;
+			text-align: center;
+			transition: all 150ms ease;
+		}
+
+		.text-size-button:hover {
+			border-color: rgba(229, 109, 79, 0.7);
+			background: #fff2ed;
+		}
+
+		.text-size-button[aria-pressed="true"] {
+			border-color: var(--accent);
+			background: rgba(229, 109, 79, 0.1);
+		}
+
 		.settings-footer {
 			margin-top: 34px;
 			color: var(--muted);
@@ -336,6 +383,17 @@
 			<button type="button" class="settings-back" data-settings-close><span aria-hidden="true">←</span> Back</button>
 			<h2 id="settings-title">Settings</h2>
 			<p id="settings-notice" class="settings-notice" role="status" aria-live="polite" hidden></p>
+
+			<div class="text-size-section">
+				<label class="text-size-label" for="text-size-group">Text Size</label>
+				<ul class="text-size-buttons" id="text-size-group" role="group">
+					<li><button type="button" class="text-size-button" data-text-size="standard" aria-pressed="false">Standard</button></li>
+					<li><button type="button" class="text-size-button" data-text-size="large" aria-pressed="false">Large</button></li>
+					<li><button type="button" class="text-size-button" data-text-size="extra-large" aria-pressed="false">Extra Large</button></li>
+					<li><button type="button" class="text-size-button" data-text-size="maximum" aria-pressed="false">Maximum</button></li>
+				</ul>
+			</div>
+
 			<ul class="settings-list">
 				<li><button type="button" class="settings-row" data-setting="about">About Nest &amp; Go <span class="settings-row-arrow" aria-hidden="true">›</span></button></li>
 				<li><button type="button" class="settings-row" data-setting="restore">Restore Purchases</button></li>
@@ -395,8 +453,35 @@
 			window.scrollTo(0, 0);
 		};
 
+		// Text size preference UI setup
+		const updateTextSizeUI = () => {
+			const currentSize = NestGo.getTextSize();
+			document.querySelectorAll('[data-text-size]').forEach((btn) => {
+				const isSelected = btn.dataset.textSize === currentSize;
+				btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+			});
+		};
+
+		document.querySelectorAll('[data-text-size]').forEach((button) => {
+			button.addEventListener('click', () => {
+				const sizeKey = button.dataset.textSize;
+				NestGo.setTextSize(sizeKey);
+				updateTextSizeUI();
+			});
+		});
+
+		// Initialize text size UI when settings open
+		const originalShowView = showView;
+		window.showView = (view) => {
+			originalShowView(view);
+			if (view === 'settings') {
+				updateTextSizeUI();
+			}
+		};
+
 		settingsOpen.addEventListener('click', () => {
 			showView('settings');
+			updateTextSizeUI();
 			settingsView.querySelector('.settings-back').focus();
 		});
 		document.querySelector('[data-settings-close]').addEventListener('click', () => {
