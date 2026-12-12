@@ -5,6 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	<meta name="theme-color" content="#f7f4ef">
 	<title>Downsizing &amp; Decluttering | Set up your plan</title>
+	<script src="nest-and-go-purchases.js"></script>
 	<style>
 		@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap');
 
@@ -851,16 +852,7 @@
 		<section id="screen-decision-unlock" class="panel" data-screen hidden>
 			<h2>Need help with another decision?</h2>
 			<p class="panel-text">You've tried Decision Brain once. Unlock Downsizing &amp; Decluttering to use it whenever you get stuck.</p>
-			<div class="purchase-options" role="group" aria-label="Unlock options">
-				<div class="purchase-option">
-					<button type="button" data-purchase="downsizing">Unlock Downsizing &amp; Decluttering · $2.99</button>
-				</div>
-				<div class="purchase-option best-value">
-					<div class="purchase-option-heading"><span class="best-value-label">Best value</span></div>
-					<button type="button" data-purchase="everything-forever">Unlock Everything Forever · $5.99</button>
-					<p>Every current and future Nest &amp; Go checklist.</p>
-				</div>
-			</div>
+			<div class="purchase-options" role="group" aria-label="Unlock options"></div>
 			<div class="nav-wrap">
 				<button type="button" class="back-button" data-back-to-working>Back to sorting</button>
 			</div>
@@ -1069,16 +1061,10 @@
 		const areasStorageKey = 'downsizing-decluttering-areas';
 		const lastAreaIdStorageKey = 'downsizing-decluttering-last-area-id';
 
-		// DEVELOPMENT/PROTOTYPE ONLY: localStorage entitlement handling is temporary test scaffolding.
-		// It must later be replaced by verified App Store purchase entitlements.
-		const developmentDownsizingEntitlementKey = 'development-prototype-downsizing-decluttering-entitlement';
-		const developmentEverythingForeverEntitlementKey = 'development-prototype-everything-forever-entitlement';
 		// DEVELOPMENT/PROTOTYPE ONLY: kept separate from areas and plan data so plan resets never restore the free journey.
 		const developmentDecisionBrainFreeUseKey = 'development-prototype-downsizing-decision-brain-free-use';
 
-		const hasDownsizingEntitlement = () =>
-			localStorage.getItem(developmentDownsizingEntitlementKey) === 'true' ||
-			localStorage.getItem(developmentEverythingForeverEntitlementKey) === 'true';
+		const hasDownsizingEntitlement = () => window.NestGoPurchases.hasEntitlement('downsizing');
 		const hasUsedFreeDecisionBrain = () => localStorage.getItem(developmentDecisionBrainFreeUseKey) === 'true';
 		const markFreeDecisionBrainUsed = () => localStorage.setItem(developmentDecisionBrainFreeUseKey, 'true');
 
@@ -1301,7 +1287,84 @@
 			showSetupScreen(0);
 		};
 
+		// Render purchase options dynamically based on user's current entitlements
+		const renderPurchaseOptions = () => {
+			const optionsContainer = document.querySelector('.purchase-options');
+			if (!optionsContainer) return;
+
+			const options = window.NestGoPurchases.getPurchaseOptions('downsizing');
+			optionsContainer.replaceChildren();
+
+			if (options.length === 0) {
+				// No options available (user has Everything Forever or already owns this plan)
+				return;
+			}
+
+			options.forEach(option => {
+				const optionDiv = document.createElement('div');
+				optionDiv.className = 'purchase-option' + (option.badge ? ' best-value' : '');
+
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.dataset.purchase = option.sku;
+				// Don't prefix "Unlock" for upgrade options (they already say "Upgrade to")
+				const isUpgrade = option.sku === 'everything-forever-upgrade';
+				button.textContent = `${isUpgrade ? '' : 'Unlock '}${option.label} · ${option.price}`;
+				button.setAttribute('aria-label', `${option.label} · ${option.price}`);
+
+				// Add badge and description for best-value options
+				if (option.badge) {
+					const heading = document.createElement('div');
+					heading.className = 'purchase-option-heading';
+					const badgeSpan = document.createElement('span');
+					badgeSpan.className = 'best-value-label';
+					badgeSpan.textContent = option.badge;
+					heading.append(badgeSpan);
+					optionDiv.append(heading);
+
+					const desc = document.createElement('p');
+					desc.textContent = 'Every current and future Nest & Go checklist.';
+					optionDiv.append(desc);
+				}
+
+				button.addEventListener('click', async () => {
+					try {
+						const sku = button.dataset.purchase;
+						await window.NestGoPurchases.purchase(sku);
+
+						const confirmation = document.querySelector('#purchase-confirmation');
+						confirmation.innerHTML = '<strong>Purchase successful</strong><span></span>';
+
+						if (sku === 'downsizing') {
+							confirmation.querySelector('span').textContent = 'Your full Downsizing & Decluttering plan is unlocked.';
+						} else if (sku === 'everything-forever' || sku === 'everything-forever-upgrade') {
+							confirmation.querySelector('span').textContent = 'All current and future Nest & Go plans are now yours.';
+						}
+
+						confirmation.hidden = false;
+						clearTimeout(purchaseConfirmationTimer);
+						purchaseConfirmationTimer = setTimeout(() => { confirmation.hidden = true; }, 4000);
+
+						renderPurchaseOptions();
+						showScreen('screen-decision-reasons');
+					} catch (error) {
+						const confirmation = document.querySelector('#purchase-confirmation');
+						confirmation.innerHTML = '<strong>Purchase failed</strong><span></span>';
+						confirmation.querySelector('span').textContent = error.message || 'Please try again.';
+						confirmation.hidden = false;
+						clearTimeout(purchaseConfirmationTimer);
+						purchaseConfirmationTimer = setTimeout(() => { confirmation.hidden = true; }, 4000);
+					}
+				});
+				optionDiv.append(button);
+				optionsContainer.append(optionDiv);
+			});
+		};
+
 		NestGo.initPlanShell({ planId: 'downsizing-decluttering', onEditSetup: startEditSetup });
+
+		// Render purchase options on page load to reflect current entitlements
+		renderPurchaseOptions();
 
 		const renderFinishedAreas = () => {
 			const finishedAreas = getAreas().filter((area) => area.status === 'finished');
@@ -1491,20 +1554,33 @@
 		});
 
 		let purchaseConfirmationTimer;
-		document.querySelectorAll('[data-purchase]').forEach((button) => button.addEventListener('click', () => {
-			const isEverything = button.dataset.purchase === 'everything-forever';
-			localStorage.setItem(isEverything ? developmentEverythingForeverEntitlementKey : developmentDownsizingEntitlementKey, 'true');
+		document.querySelectorAll('[data-purchase]').forEach((button) => button.addEventListener('click', async () => {
+			try {
+				const sku = button.dataset.purchase;
+				await window.NestGoPurchases.purchase(sku);
 
-			const confirmation = document.querySelector('#purchase-confirmation');
-			confirmation.innerHTML = '<strong>Purchase successful</strong><span></span>';
-			confirmation.querySelector('span').textContent = isEverything
-				? 'All current and future Nest & Go plans are now yours.'
-				: 'Your full Downsizing & Decluttering plan is unlocked.';
-			confirmation.hidden = false;
-			clearTimeout(purchaseConfirmationTimer);
-			purchaseConfirmationTimer = setTimeout(() => { confirmation.hidden = true; }, 4000);
+				const confirmation = document.querySelector('#purchase-confirmation');
+				confirmation.innerHTML = '<strong>Purchase successful</strong><span></span>';
 
-			showScreen('screen-decision-reasons');
+				if (sku === 'downsizing') {
+					confirmation.querySelector('span').textContent = 'Your full Downsizing & Decluttering plan is unlocked.';
+				} else if (sku === 'everything-forever' || sku === 'everything-forever-upgrade') {
+					confirmation.querySelector('span').textContent = 'All current and future Nest & Go plans are now yours.';
+				}
+
+				confirmation.hidden = false;
+				clearTimeout(purchaseConfirmationTimer);
+				purchaseConfirmationTimer = setTimeout(() => { confirmation.hidden = true; }, 4000);
+
+				showScreen('screen-decision-reasons');
+			} catch (error) {
+				const confirmation = document.querySelector('#purchase-confirmation');
+				confirmation.innerHTML = '<strong>Purchase failed</strong><span></span>';
+				confirmation.querySelector('span').textContent = error.message || 'Please try again.';
+				confirmation.hidden = false;
+				clearTimeout(purchaseConfirmationTimer);
+				purchaseConfirmationTimer = setTimeout(() => { confirmation.hidden = true; }, 4000);
+			}
 		}));
 
 		document.querySelectorAll('[data-decision-outcome]').forEach((button) => button.addEventListener('click', markFreeDecisionBrainUsed));

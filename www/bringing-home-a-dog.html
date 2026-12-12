@@ -5,6 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	<meta name="theme-color" content="#f7f4ef">
 	<title>Bringing Home a Dog | Set up your plan</title>
+	<script src="nest-and-go-purchases.js"></script>
 	<style>
 		@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap');
 
@@ -749,20 +750,7 @@
 			<h2 id="full-plan-title">Your full plan is ready</h2>
 			<p class="full-plan-intro">Here’s what’s waiting in your personalised plan.</p>
 			<div id="journey-grid" class="journey-grid"></div>
-			<div class="purchase-options" role="group" aria-label="Unlock options">
-				<div class="purchase-option">
-					<div class="purchase-option-heading" aria-hidden="true">Unlock Bringing Home a Dog · $2.99</div>
-					<button type="button" data-purchase="bringing-home-a-dog">Unlock Bringing Home a Dog · $2.99</button>
-				</div>
-				<div class="purchase-option best-value">
-					<div class="purchase-option-heading">
-						<span aria-hidden="true">Unlock Everything Forever · $5.99</span>
-						<span class="best-value-label">Best value</span>
-					</div>
-					<p>Every current and future Nest &amp; Go checklist.</p>
-					<button type="button" data-purchase="everything-forever">Unlock Everything Forever · $5.99</button>
-				</div>
-			</div>
+			<div class="purchase-options" role="group" aria-label="Unlock options"></div>
 		</section>
 		<p id="purchase-confirmation" class="purchase-confirmation" role="alert" hidden></p>
 	</main>
@@ -794,10 +782,6 @@
 		const journeyGrid = document.querySelector('#journey-grid');
 		const purchaseConfirmation = document.querySelector('#purchase-confirmation');
 		const storageKey = 'bringing-home-a-dog-setup';
-		// DEVELOPMENT/PROTOTYPE ONLY: temporary localStorage test scaffolding; MUST be replaced with verified App Store purchase entitlements.
-		const developmentDogEntitlementKey = 'development-prototype-bringing-home-a-dog-entitlement';
-		// Shared with moving-house.html so an Everything Forever purchase in either plan unlocks both.
-		const developmentEverythingForeverEntitlementKey = 'development-prototype-everything-forever-entitlement';
 		const gettingReadyCompletionStorageKey = 'bringing-home-a-dog-task-completion';
 		const gettingReadyNotesStorageKey = 'bringing-home-a-dog-task-notes';
 		const comingHomeCompletionStorageKey = 'bringing-home-a-dog-coming-home-task-completion';
@@ -1189,10 +1173,7 @@
 			{ key: 'first-week', description: 'Build gentle routines as your dog gets to know their new home.' }
 		];
 
-		const hasDogEntitlement = () => (
-			localStorage.getItem(developmentDogEntitlementKey) === 'true'
-			|| localStorage.getItem(developmentEverythingForeverEntitlementKey) === 'true'
-		);
+		const hasDogEntitlement = () => window.NestGoPurchases.hasEntitlement('bringing-home-a-dog');
 
 		const renderTaskRows = (answers, applicableTasks, stageConfig) => {
 			const completionState = getCompletionState(stageConfig);
@@ -1356,18 +1337,96 @@
 			window.setTimeout(() => { purchaseConfirmation.hidden = true; }, 4000);
 		};
 
-		document.querySelectorAll('[data-purchase]').forEach((button) => {
-			button.addEventListener('click', () => {
-				if (button.dataset.purchase === 'bringing-home-a-dog') {
-					localStorage.setItem(developmentDogEntitlementKey, 'true');
-					if (currentAnswers) renderPlan(currentAnswers);
-					showPurchaseConfirmation('Your full Bringing Home a Dog plan is unlocked.');
-					return;
+		// Render purchase options dynamically based on user's current entitlements
+		const renderPurchaseOptions = () => {
+			const optionsContainer = document.querySelector('.purchase-options');
+			if (!optionsContainer) return;
+
+			const options = window.NestGoPurchases.getPurchaseOptions('bringing-home-a-dog');
+			optionsContainer.replaceChildren();
+
+			if (options.length === 0) {
+				// No options available (user has Everything Forever or already owns this plan)
+				return;
+			}
+
+			options.forEach(option => {
+				const optionDiv = document.createElement('div');
+				optionDiv.className = 'purchase-option' + (option.badge ? ' best-value' : '');
+
+				const heading = document.createElement('div');
+				heading.className = 'purchase-option-heading';
+				heading.setAttribute('aria-hidden', 'true');
+				heading.textContent = `${option.label} · ${option.price}`;
+				optionDiv.append(heading);
+
+				// Add badge and description for best-value options
+				if (option.badge) {
+					const badgeSpan = document.createElement('span');
+					badgeSpan.className = 'best-value-label';
+					badgeSpan.textContent = option.badge;
+					heading.textContent = '';
+					heading.append(badgeSpan, document.createTextNode(` ${option.label}`));
+
+					if (option.sku === 'everything-forever' || option.sku === 'everything-forever-upgrade') {
+						const desc = document.createElement('p');
+						desc.textContent = 'Every current and future Nest & Go checklist.';
+						optionDiv.append(desc);
+					}
 				}
 
-				localStorage.setItem(developmentEverythingForeverEntitlementKey, 'true');
-				if (currentAnswers) renderPlan(currentAnswers);
-				showPurchaseConfirmation('All current and future Nest & Go plans are now yours.');
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.dataset.purchase = option.sku;
+				button.textContent = `${option.label} · ${option.price}`;
+				button.addEventListener('click', async () => {
+					try {
+						const sku = button.dataset.purchase;
+						await window.NestGoPurchases.purchase(sku);
+						if (currentAnswers) renderPlan(currentAnswers);
+
+						if (sku === 'bringing-home-a-dog') {
+							showPurchaseConfirmation('Your full Bringing Home a Dog plan is unlocked.');
+						} else if (sku === 'everything-forever' || sku === 'everything-forever-upgrade') {
+							showPurchaseConfirmation('All current and future Nest & Go plans are now yours.');
+						}
+						renderPurchaseOptions();
+					} catch (error) {
+						const title = document.createElement('strong');
+						title.textContent = 'Purchase failed';
+						const details = document.createElement('span');
+						details.textContent = error.message || 'Please try again.';
+						purchaseConfirmation.replaceChildren(title, details);
+						purchaseConfirmation.hidden = false;
+						window.setTimeout(() => { purchaseConfirmation.hidden = true; }, 4000);
+					}
+				});
+				optionDiv.append(button);
+				optionsContainer.append(optionDiv);
+			});
+		};
+
+		document.querySelectorAll('[data-purchase]').forEach((button) => {
+			button.addEventListener('click', async () => {
+				try {
+					const sku = button.dataset.purchase;
+					await window.NestGoPurchases.purchase(sku);
+					if (currentAnswers) renderPlan(currentAnswers);
+
+					if (sku === 'bringing-home-a-dog') {
+						showPurchaseConfirmation('Your full Bringing Home a Dog plan is unlocked.');
+					} else if (sku === 'everything-forever' || sku === 'everything-forever-upgrade') {
+						showPurchaseConfirmation('All current and future Nest & Go plans are now yours.');
+					}
+				} catch (error) {
+					const title = document.createElement('strong');
+					title.textContent = 'Purchase failed';
+					const details = document.createElement('span');
+					details.textContent = error.message || 'Please try again.';
+					purchaseConfirmation.replaceChildren(title, details);
+					purchaseConfirmation.hidden = false;
+					window.setTimeout(() => { purchaseConfirmation.hidden = true; }, 4000);
+				}
 			});
 		});
 
@@ -1455,6 +1514,9 @@
 			restoreSetupForm(savedSetup);
 			showPlanView(savedSetup);
 		}
+
+		// Render purchase options on page load to reflect current entitlements
+		renderPurchaseOptions();
 
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
